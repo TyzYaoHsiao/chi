@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上班無聊了嗎？找找新奇</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1218'/%3E%3Cpath d='M8 11l6 5-6 5' stroke='%23c6ff3d' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23c6ff3d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #080b10;
+    --panel: #0f151c;
+    --panel-2: #141c25;
+    --line: #223040;
+    --text: #d3dde7;
+    --dim: #7a8a9a;
+    --accent: #c6ff3d;        /* 新奇外套上的螢光黃綠 */
+    --accent-dim: rgba(198, 255, 61, .14);
+    --info: #5cc8ff;
+    --warn: #ffb547;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft JhengHei", monospace;
+    --sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  * { scrollbar-width: thin; scrollbar-color: #2a3846 transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; }
+
+  /* ================= 背景：機房 ================= */
+  #room {
+    position: fixed; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(92, 200, 255, .10), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(198, 255, 61, .05), transparent 70%),
+      linear-gradient(#0b1016, #080b10);
+  }
+  #room::before {                     /* 天花板燈條 */
+    content: ""; position: absolute; left: 10%; right: 10%; top: 0; height: 3px;
+    background: repeating-linear-gradient(90deg, rgba(200, 235, 255, .55) 0 120px, transparent 120px 180px);
+    box-shadow: 0 0 40px rgba(160, 220, 255, .35);
+  }
+  #floor {
+    position: absolute; left: -60%; right: -60%; bottom: -10%;
+    background-image:
+      linear-gradient(rgba(92, 200, 255, .10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(92, 200, 255, .10) 1px, transparent 1px);
+    background-size: 64px 64px;
+    transform: perspective(500px) rotateX(62deg); transform-origin: top center;
+    mask-image: linear-gradient(transparent, #000 25%, #000 60%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 60%, transparent);
+  }
+  .rack {
+    position: absolute; border-radius: 6px; padding: 26px 8px 18px;
+    background: linear-gradient(90deg, #121a22, #18212b 50%, #121a22);
+    border: 1px solid #263444;
+    box-shadow: 0 0 0 1px #05080b, 0 40px 60px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .rack .plate {
+    position: absolute; top: 7px; left: 10px; right: 10px; display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: #5d6e80;
+  }
+  .u {
+    flex: var(--size, 1) 1 0; min-height: 0; border-radius: 2px;
+    background: linear-gradient(#1c2631, #151d26); border: 1px solid #0a0f14;
+    display: flex; align-items: center; gap: 4px; padding: 0 6px; overflow: hidden;
+  }
+  .u.blank { background: radial-gradient(circle, #0c1117 1.2px, transparent 1.6px) 0 0 / 6px 6px, #161e28; }
+  .u .grill { flex: 1; align-self: stretch; margin: 3px 0; background: repeating-linear-gradient(90deg, #0d1318 0 2px, transparent 2px 5px); }
+  .u .bay { flex: 1; align-self: stretch; margin: 3px 0; border-radius: 1px; background: #10161d; border: 1px solid #222e3b; position: relative; }
+  .u .bay::after { content: ""; position: absolute; right: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 4px var(--accent); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .u .port { width: 5px; height: 4px; background: #070a0d; border-radius: 1px; flex: none; }
+  .u .port.on { background: var(--accent); box-shadow: 0 0 4px var(--accent); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .led { width: 4px; height: 4px; border-radius: 50%; flex: none; background: var(--c, var(--accent)); box-shadow: 0 0 6px var(--c, var(--accent)); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .led.off { background: #233140; box-shadow: none; animation: none; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* ================= 終端機視窗 ================= */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(4, 6, 9, .62); backdrop-filter: blur(5px);
+  }
+  .overlay.on { display: flex; animation: fade .3s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .term {
+    width: min(980px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 40px 120px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .03), 0 0 80px rgba(198, 255, 61, .06);
+    animation: rise .4s cubic-bezier(.2, 1.2, .4, 1);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+  .term-bar {
+    height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    background: var(--panel-2); border-bottom: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--dim);
+  }
+  .term-bar i { width: 11px; height: 11px; border-radius: 50%; }
+  .term-bar i:nth-child(1) { background: #ff5f57; } .term-bar i:nth-child(2) { background: #febc2e; } .term-bar i:nth-child(3) { background: #28c840; }
+  .term-bar span { margin: 0 auto; transform: translateX(-24px); }
+  .btn {
+    cursor: pointer; border-radius: 8px; padding: 12px 22px; font-size: 15px; font-weight: 700;
+    border: 1px solid var(--accent); background: var(--accent); color: #0b0f14;
+    transition: transform .1s, box-shadow .2s;
+  }
+  .btn:hover { box-shadow: 0 0 24px rgba(198, 255, 61, .35); }
+  .btn:active { transform: translateY(1px); }
+  .btn kbd { font-family: var(--mono); font-size: 12px; opacity: .65; margin-left: 8px; font-weight: 400; }
+  .ps { color: var(--accent); margin-right: 8px; }
+  .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: -.18em; background: var(--accent); margin-left: 3px; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  /* ================= 開頭 ================= */
+  #boot { background: radial-gradient(ellipse at center, rgba(8, 11, 16, .75), rgba(4, 6, 9, .96)); }
+  #boot .term { width: min(720px, 100%); }
+  #boot .body { padding: 28px 34px 32px; font-family: var(--mono); font-size: 14px; line-height: 1.85; }
+  #boot .lines div { color: var(--dim); }
+  .tag { display: inline-block; min-width: 54px; }
+  .tag.ok { color: var(--accent); } .tag.warn { color: var(--warn); } .tag.info { color: var(--info); }
+  #boot .hero { margin: 26px 0 8px; opacity: 0; transform: translateY(8px); transition: .5s ease-out; }
+  #boot .hero.on { opacity: 1; transform: none; }
+  #boot h1 { margin: 0; font-family: var(--sans); font-size: clamp(34px, 6vw, 60px); font-weight: 900; color: #fff; letter-spacing: .04em; line-height: 1.15; }
+  #boot h2 { margin: 6px 0 0; font-family: var(--sans); font-size: clamp(24px, 4vw, 40px); font-weight: 900; color: var(--accent); letter-spacing: .12em; }
+  #boot .prompt { margin-top: 22px; color: var(--text); font-size: 16px; }
+  #boot .go { margin-top: 26px; }
+
+  /* ================= 新奇講金句 ================= */
+  #talk .term { height: min(620px, calc(100vh - 48px)); }
+  #talk .body { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; overflow: auto; }
+  .card {
+    position: relative; margin: 22px 0 22px 22px; border-radius: 10px; overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 38%, rgba(198, 255, 61, .18), transparent 62%),
+      linear-gradient(#141d26, #0c1218);
+    border: 1px solid var(--line); display: flex; flex-direction: column;
+  }
+  .card::before {                     /* 掃描線 */
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(transparent 0 3px, rgba(255, 255, 255, .025) 3px 4px);
+  }
+  .card .shot { flex: 1; min-height: 0; padding: 40px 18px 0; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .card .shot img.pixel { height: 58%; }   /* 像素圖原圖很小，放太大會很怪 */
+  .card .shot img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); animation: popIn .45s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes popIn { from { opacity: 0; transform: translateY(20px) scale(.92); } }
+  .card .id {
+    position: relative; z-index: 3; padding: 14px 16px; background: rgba(8, 11, 16, .85); border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--dim); display: grid; grid-template-columns: auto 1fr; gap: 3px 14px;
+  }
+  .card .id b { color: var(--text); font-weight: 600; }
+  .card .id .name { grid-column: 1 / -1; font-family: var(--sans); font-size: 20px; color: #fff; font-weight: 900; letter-spacing: .06em; margin-bottom: 2px; }
+  .card .id .name em { font-style: normal; font-family: var(--mono); font-size: 11px; color: #0b0f14; background: var(--accent); padding: 2px 6px; border-radius: 4px; margin-left: 8px; vertical-align: 3px; letter-spacing: 0; }
+  .card .online { position: absolute; z-index: 3; top: 14px; left: 14px; display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .card .online i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .out { padding: 26px 30px 28px; font-family: var(--mono); font-size: 14px; line-height: 1.8; display: flex; flex-direction: column; min-width: 0; }
+  .out .cmd { color: var(--text); }
+  .quote {
+    margin: 16px 0 10px; padding: 22px 26px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+    background: linear-gradient(90deg, var(--accent-dim), transparent 85%);
+    font-family: var(--sans); font-size: clamp(26px, 3.4vw, 42px); font-weight: 900; line-height: 1.45; color: #fff;
+    min-height: 3.4em; word-break: break-word;
+  }
+  .quote .mark { color: var(--accent); }
+  .meta { color: var(--dim); font-size: 12px; }
+  .actions { margin-top: auto; padding-top: 22px; display: flex; gap: 14px; align-items: center; }
+  .actions small { color: var(--dim); font-size: 12px; }
+
+  @media (max-width: 760px) {
+    #talk .term { height: calc(100vh - 48px); }
+    #talk .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .card { margin: 16px 16px 0; }
+    .card .shot { flex: none; height: 32vh; }
+    .out { padding: 18px 18px 22px; }
+    .actions small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+  }
+</style>
+</head>
+<body>
+
+<main id="room"><div id="floor"></div></main>
+
+<!-- 開頭 -->
+<section class="overlay on" id="boot">
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>xinqi@cas-prod-01: ~</span></div>
+    <div class="body">
+      <div class="lines" id="bootLines"></div>
+      <div class="hero" id="hero">
+        <h1>上班無聊了嗎？</h1>
+        <h2>找找新奇</h2>
+        <div class="prompt"><span class="ps">$</span>find / -name "新奇"<span class="cursor"></span></div>
+        <div class="go"><button class="btn" id="start">找新奇<kbd>Enter ↵</kbd></button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 新奇講金句 -->
+<section class="overlay" id="talk">
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>xinqi@cas-prod-01: ~/金句</span></div>
+    <div class="body">
+      <div class="card">
+        <div class="online"><i></i>ONLINE</div>
+        <div class="shot" id="shotBox" title="點新奇換下一句"><img id="shot" alt="新奇"></div>
+        <div class="id">
+          <div class="name">新奇<em>SE</em></div>
+          <span>STYLE</span><b id="style">—</b>
+        </div>
+      </div>
+      <div class="out">
+        <div class="cmd"><span class="ps">$</span>cat 新奇/金句.txt | shuf -n 1</div>
+        <div class="quote"><span class="mark">「</span><span id="quote"></span><span class="mark" id="quoteEnd"></span></div>
+        <div class="meta" id="meta"></div>
+        <div class="actions">
+          <button class="btn" id="next">下一句<kbd>Enter ↵</kbd></button>
+          <small>點新奇也可以</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="金句.js"></script>
+<script src="圖片清單.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+  const QUOTES = (window.XINQI_QUOTES || []).filter(Boolean);
+  const CFG = window.XINQI_IMAGES || {};
+  const IMAGES = (CFG.show || []).slice();
+
+  if (CFG.avatar) $('favicon').href = CFG.avatar;
+
+  /* ---------------- 背景機櫃（純裝飾） ---------------- */
+  const room = $('room');
+  function led() {
+    const r = Math.random();
+    const c = r < .78 ? '' : r < .94 ? 'var(--info)' : 'var(--warn)';
+    return `<i class="led${Math.random() < .12 ? ' off' : ''}" style="--d:${rand(.4, 2.6).toFixed(2)}s;--dl:${rand(0, 2).toFixed(2)}s;${c ? '--c:' + c : ''}"></i>`;
+  }
+  function unit(size) {
+    const type = size === 1 ? pick(['srv', 'srv', 'sw', 'blank']) : pick(['srv', 'disk', 'disk', 'blank']);
+    let inner = '';
+    if (type === 'srv') inner = led() + led() + '<span class="grill"></span>' + led();
+    if (type === 'disk') for (let i = 0; i < 4; i++) inner += `<span class="bay" style="--d:${rand(.2, 1.4).toFixed(2)}s;--dl:${rand(0, 1).toFixed(2)}s"></span>`;
+    if (type === 'sw') for (let i = 0; i < 12; i++) inner += Math.random() < .55 ? `<i class="port on" style="--d:${rand(.15, 1).toFixed(2)}s;--dl:${rand(0, 1).toFixed(2)}s"></i>` : '<i class="port"></i>';
+    return `<div class="u ${type}" style="--size:${size}">${inner}</div>`;
+  }
+  function layout() {
+    room.querySelectorAll('.rack').forEach(r => r.remove());
+    const W = room.clientWidth, H = room.clientHeight;
+    const n = W < 640 ? 3 : W < 1050 ? 4 : 5;
+    const gapK = .78;
+    const w = Math.min(190, W / (n + (n - 1) * gapK + 1.8));
+    const h = Math.min(H * .6, w * 3.3);
+    const bottom = H * .83;
+    const x0 = (W - (n * w + (n - 1) * w * gapK)) / 2;
+    $('floor').style.top = bottom + 'px';
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('div');
+      el.className = 'rack';
+      Object.assign(el.style, { left: x0 + i * w * (1 + gapK) + 'px', top: bottom - h + 'px', width: w + 'px', height: h + 'px' });
+      let html = `<div class="plate"><span>RACK-${pad(i + 1)}</span><span>${pick(['42U', 'PROD', 'DB', 'AP', 'CAS'])}</span></div>`;
+      let left = 16;
+      while (left > 0) { const s = Math.min(left, pick([1, 1, 1, 2, 2, 3])); html += unit(s); left -= s; }
+      el.innerHTML = html;
+      room.appendChild(el);
+    }
+  }
+
+  /* ---------------- 金句：一輪都講過才重複，圖片不連續重複 ---------------- */
+  let bag = [], lastImg = null, typing = 0, curText = '', count = 0;
+  function nextQuote() {
+    if (!QUOTES.length) return -1;
+    if (!bag.length) bag = QUOTES.map((_, i) => i).sort(() => Math.random() - .5);
+    return bag.pop();
+  }
+  function nextImage() {
+    const pool = IMAGES.length > 1 ? IMAGES.filter(i => i !== lastImg) : IMAGES;
+    return (lastImg = pick(pool));
+  }
+
+  function say() {
+    count++;
+    const qi = nextQuote();
+    curText = qi >= 0 ? QUOTES[qi] : '（金句.js 裡還沒有金句）';
+
+    const item = nextImage();
+    const shot = $('shot');
+    if (item) {
+      shot.className = item.pixel ? 'pixel' : '';
+      shot.style.imageRendering = item.pixel ? 'pixelated' : '';
+      shot.src = item.src;
+      $('style').textContent = item.name || '—';
+      shot.style.animation = 'none'; shot.offsetHeight; shot.style.animation = '';
+    }
+
+    $('meta').textContent = qi >= 0 ? `#${pad(qi + 1, 3)} / ${pad(QUOTES.length, 3)}` : '';
+    $('quote').textContent = '';
+    $('quoteEnd').textContent = '';
+    clearInterval(typing);
+    const chars = [...curText];
+    let i = 0;
+    typing = setInterval(() => {
+      $('quote').textContent += chars[i++] || '';
+      if (i >= chars.length) finish();
+    }, 60);
+  }
+  function finish() {
+    clearInterval(typing);
+    $('quote').textContent = curText;
+    $('quoteEnd').textContent = '」';
+  }
+  // 還在打字就先整句顯示，再按一次才換下一句
+  function next() {
+    if (!$('quoteEnd').textContent) finish();
+    else say();
+  }
+
+  /* ---------------- 開頭 ---------------- */
+  const BOOT = [
+    ['ok', '已連線 cas-prod-01'],
+    ['ok', '已掛載 /dev/咖啡因'],
+    ['warn', '上班精神值 12%'],
+    ['info', '偵測到程序 boredom.service 佔用 98% CPU'],
+    ['info', '建議處置：找找新奇'],
+  ];
+  function boot() {
+    const box = $('bootLines');
+    BOOT.forEach(([lv, text], i) => setTimeout(() => {
+      const d = document.createElement('div');
+      d.innerHTML = `<span class="tag ${lv}">${{ ok: '[ OK ]', warn: '[WARN]', info: '[INFO]' }[lv]}</span> `;
+      d.appendChild(document.createTextNode(text));
+      box.appendChild(d);
+    }, 180 + i * 260));
+    setTimeout(() => $('hero').classList.add('on'), 180 + BOOT.length * 260 + 150);
+  }
+  function start() {
+    if (!$('boot').classList.contains('on')) return;
+    $('boot').classList.remove('on');
+    $('talk').classList.add('on');
+    setTimeout(say, 250);
+  }
+
+  /* ---------------- 事件 ---------------- */
+  $('start').addEventListener('click', start);
+  $('next').addEventListener('click', next);
+  $('shotBox').addEventListener('click', next);
+  addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.code !== 'Space') return;
+    e.preventDefault();
+    if ($('boot').classList.contains('on')) start();
+    else next();
+  });
+  let rz = 0;
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 150); });
+
+  layout();
+  boot();
+})();
+</script>
+</body>
+</html>
