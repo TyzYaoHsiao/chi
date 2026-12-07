@@ -138,7 +138,8 @@
     background: repeating-linear-gradient(transparent 0 3px, rgba(255, 255, 255, .025) 3px 4px);
   }
   .card .shot { flex: 1; min-height: 0; padding: 40px 18px 0; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-  .card .shot img.pixel { height: 58%; }   /* 像素圖原圖很小，放太大會很怪 */
+  .card .shot img.pixel { height: 58%; }
+  .card .shot img:not([src]) { visibility: hidden; }   /* 還沒有圖時不要顯示破圖圖示 */   /* 像素圖原圖很小，放太大會很怪 */
   .card .shot img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); animation: popIn .45s cubic-bezier(.2, 1.5, .4, 1); }
   @keyframes popIn { from { opacity: 0; transform: translateY(20px) scale(.92); } }
   .card .id {
@@ -282,20 +283,33 @@
     if (!bag.length) bag = QUOTES.map((_, i) => i).sort(() => Math.random() - .5);
     return bag.pop();
   }
+  let firstImg = null;                       // 開頭就先決定第一張，優先載入
   function nextImage() {
+    if (firstImg) { const f = firstImg; firstImg = null; return f; }
     const pool = IMAGES.length > 1 ? IMAGES.filter(i => i !== lastImg) : IMAGES;
     return (lastImg = pick(pool));
   }
 
-  // 預先載入並解碼圖片，換句時圖跟字才能同時出現
+  // 預先載入並解碼圖片，換句時圖跟字才能同時出現。成功回傳 true，失敗回傳 false
   const cache = {};
   function load(src) {
     if (!cache[src]) {
       const img = new Image();
-      img.src = src;
-      cache[src] = (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).catch(() => {});
+      cache[src] = new Promise(ok => {
+        img.onload = () => (img.decode ? img.decode() : Promise.resolve()).then(() => ok(true), () => ok(true));
+        img.onerror = () => ok(false);
+        img.src = src;
+      });
     }
     return cache[src];
+  }
+  // 背景預載：第一張先載，其餘一次只載兩張，避免全部同時下載拖慢第一張
+  function preload() {
+    if (!IMAGES.length) return;
+    firstImg = lastImg = pick(IMAGES);
+    const rest = IMAGES.filter(i => i && i !== firstImg);
+    const worker = () => rest.length ? load(rest.shift().src).then(worker) : null;
+    load(firstImg.src).then(() => { worker(); worker(); });
   }
 
   let loading = false, token = 0;
@@ -305,13 +319,13 @@
     count++;
     const qi = nextQuote();
     const item = nextImage();
-    if (item) await load(item.src);           // 等圖片好了再一起換
+    const ok = item ? await load(item.src) : false;   // 等圖片好了再一起換
     if (my !== token) return;
     loading = false;
 
     curText = qi >= 0 ? QUOTES[qi] : '（金句.js 裡還沒有金句）';
     const shot = $('shot');
-    if (item) {
+    if (item && ok) {                          // 載入失敗就保留上一張，不顯示破圖
       shot.className = item.pixel ? 'pixel' : '';
       shot.style.imageRendering = item.pixel ? 'pixelated' : '';
       shot.src = item.src;
@@ -382,7 +396,7 @@
 
   layout();
   boot();
-  IMAGES.forEach(i => i && load(i.src));       // 開頭動畫時就在背景預載
+  preload();                                   // 開頭動畫時就在背景預載
 })();
 </script>
 </body>
