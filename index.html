@@ -287,12 +287,29 @@
     return (lastImg = pick(pool));
   }
 
-  function say() {
+  // 預先載入並解碼圖片，換句時圖跟字才能同時出現
+  const cache = {};
+  function load(src) {
+    if (!cache[src]) {
+      const img = new Image();
+      img.src = src;
+      cache[src] = (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).catch(() => {});
+    }
+    return cache[src];
+  }
+
+  let loading = false, token = 0;
+  async function say() {
+    const my = ++token;
+    loading = true;
     count++;
     const qi = nextQuote();
-    curText = qi >= 0 ? QUOTES[qi] : '（金句.js 裡還沒有金句）';
-
     const item = nextImage();
+    if (item) await load(item.src);           // 等圖片好了再一起換
+    if (my !== token) return;
+    loading = false;
+
+    curText = qi >= 0 ? QUOTES[qi] : '（金句.js 裡還沒有金句）';
     const shot = $('shot');
     if (item) {
       shot.className = item.pixel ? 'pixel' : '';
@@ -320,6 +337,7 @@
   }
   // 還在打字就先整句顯示，再按一次才換下一句
   function next() {
+    if (loading) return;                       // 圖還在載入，別重複觸發
     if (!$('quoteEnd').textContent) finish();
     else say();
   }
@@ -329,7 +347,7 @@
     ['ok', '已連線 cas-prod-01'],
     ['ok', '已掛載 /dev/咖啡因'],
     ['warn', '上班精神值 12%'],
-    ['info', '偵測到程序 boredom.service 佔用 98% CPU'],
+    ['info', '偵測到服務 boredom.service 佔用 98% CPU'],
     ['info', '建議處置：找找新奇'],
   ];
   function boot() {
@@ -364,6 +382,7 @@
 
   layout();
   boot();
+  IMAGES.forEach(i => i && load(i.src));       // 開頭動畫時就在背景預載
 })();
 </script>
 </body>
