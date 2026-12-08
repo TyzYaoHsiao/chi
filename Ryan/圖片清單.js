@@ -29,6 +29,8 @@ window.RYAN_IMAGES = {
     { src: '圖片/蠟筆小新1.png', name: '蠟筆小新風格' },
     { src: '圖片/蠟筆小新2.png', name: '蠟筆小新風格 2' },
     { src: '圖片/鬼滅之刃.png', name: '鬼滅之刃風格' },
+    { src: '圖片/3D動畫.png', name: '3D動畫' },
+    { src: '圖片/中國修仙3D建模.png', name: '中國修仙3D建模' },
   ],
   avatar: '',   // 瀏覽器分頁的小圖示，例如 '圖片/avatar.png'，可留空
 };
