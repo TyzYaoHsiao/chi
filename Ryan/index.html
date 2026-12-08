@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上班無聊了嗎？找找 Ryan</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1218'/%3E%3Cpath d='M8 11l6 5-6 5' stroke='%23c6ff3d' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23c6ff3d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #080b10;
+    --panel: #0f151c;
+    --panel-2: #141c25;
+    --line: #223040;
+    --text: #d3dde7;
+    --dim: #7a8a9a;
+    --accent: #c6ff3d;        /* 跟新奇頁同一套螢光黃綠 */
+    --accent-dim: rgba(198, 255, 61, .14);
+    --info: #5cc8ff;
+    --warn: #ffb547;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft JhengHei", monospace;
+    --sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  * { scrollbar-width: thin; scrollbar-color: #2a3846 transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; }
+
+  /* ================= 背景：機房 ================= */
+  #room {
+    position: fixed; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(92, 200, 255, .10), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(198, 255, 61, .05), transparent 70%),
+      linear-gradient(#0b1016, #080b10);
+  }
+  #room::before {                     /* 天花板燈條 */
+    content: ""; position: absolute; left: 10%; right: 10%; top: 0; height: 3px;
+    background: repeating-linear-gradient(90deg, rgba(200, 235, 255, .55) 0 120px, transparent 120px 180px);
+    box-shadow: 0 0 40px rgba(160, 220, 255, .35);
+  }
+  #floor {
+    position: absolute; left: -60%; right: -60%; bottom: -10%;
+    background-image:
+      linear-gradient(rgba(92, 200, 255, .10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(92, 200, 255, .10) 1px, transparent 1px);
+    background-size: 64px 64px;
+    transform: perspective(500px) rotateX(62deg); transform-origin: top center;
+    mask-image: linear-gradient(transparent, #000 25%, #000 60%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 60%, transparent);
+  }
+  .rack {
+    position: absolute; border-radius: 6px; padding: 26px 8px 18px;
+    background: linear-gradient(90deg, #121a22, #18212b 50%, #121a22);
+    border: 1px solid #263444;
+    box-shadow: 0 0 0 1px #05080b, 0 40px 60px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .rack .plate {
+    position: absolute; top: 7px; left: 10px; right: 10px; display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: #5d6e80;
+  }
+  .u {
+    flex: var(--size, 1) 1 0; min-height: 0; border-radius: 2px;
+    background: linear-gradient(#1c2631, #151d26); border: 1px solid #0a0f14;
+    display: flex; align-items: center; gap: 4px; padding: 0 6px; overflow: hidden;
+  }
+  .u.blank { background: radial-gradient(circle, #0c1117 1.2px, transparent 1.6px) 0 0 / 6px 6px, #161e28; }
+  .u .grill { flex: 1; align-self: stretch; margin: 3px 0; background: repeating-linear-gradient(90deg, #0d1318 0 2px, transparent 2px 5px); }
+  .u .bay { flex: 1; align-self: stretch; margin: 3px 0; border-radius: 1px; background: #10161d; border: 1px solid #222e3b; position: relative; }
+  .u .bay::after { content: ""; position: absolute; right: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 4px var(--accent); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .u .port { width: 5px; height: 4px; background: #070a0d; border-radius: 1px; flex: none; }
+  .u .port.on { background: var(--accent); box-shadow: 0 0 4px var(--accent); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .led { width: 4px; height: 4px; border-radius: 50%; flex: none; background: var(--c, var(--accent)); box-shadow: 0 0 6px var(--c, var(--accent)); animation: blink var(--d, 1s) var(--dl, 0s) infinite steps(2); }
+  .led.off { background: #233140; box-shadow: none; animation: none; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* ================= 終端機視窗 ================= */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(4, 6, 9, .62); backdrop-filter: blur(5px);
+  }
+  .overlay.on { display: flex; animation: fade .3s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .term {
+    width: min(980px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 40px 120px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .03), 0 0 80px rgba(198, 255, 61, .06);
+    animation: rise .4s cubic-bezier(.2, 1.2, .4, 1);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+  .term-bar {
+    height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    background: var(--panel-2); border-bottom: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--dim);
+  }
+  .term-bar i, .term-bar .egg, .term-bar .egg2 { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .term-bar > :nth-child(1) { background: #ff5f57; } .term-bar > :nth-child(2) { background: #febc2e; } .term-bar > :nth-child(3) { background: #28c840; }
+  /* 彩蛋：黃色小圈圈其實是按鈕，點了看全部Ryan */
+  .term-bar .egg { border: 0; padding: 0; margin: 0; cursor: pointer; transition: box-shadow .2s, transform .15s; }
+  .term-bar .egg:hover { box-shadow: 0 0 8px #febc2e; transform: scale(1.15); }
+  .term-bar .egg:focus { outline: none; }
+  /* 彩蛋：綠色小圈圈，點了看全部金句 */
+  .term-bar .egg2 { border: 0; padding: 0; margin: 0; cursor: pointer; transition: box-shadow .2s, transform .15s; }
+  .term-bar .egg2:hover { box-shadow: 0 0 8px #28c840; transform: scale(1.15); }
+  .term-bar .egg2:focus { outline: none; }
+  .term-bar span { margin: 0 auto; transform: translateX(-24px); }
+  .btn {
+    cursor: pointer; border-radius: 8px; padding: 12px 22px; font-size: 15px; font-weight: 700;
+    border: 1px solid var(--accent); background: var(--accent); color: #0b0f14;
+    transition: transform .1s, box-shadow .2s;
+  }
+  .btn:hover { box-shadow: 0 0 24px rgba(198, 255, 61, .35); }
+  .btn:active { transform: translateY(1px); }
+  .btn kbd { font-family: var(--mono); font-size: 12px; opacity: .65; margin-left: 8px; font-weight: 400; }
+  .ps { color: var(--accent); margin-right: 8px; }
+  .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: -.18em; background: var(--accent); margin-left: 3px; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  /* ================= 開頭 ================= */
+  #boot { background: radial-gradient(ellipse at center, rgba(8, 11, 16, .75), rgba(4, 6, 9, .96)); }
+  #boot .term { width: min(720px, 100%); }
+  #boot .body { padding: 28px 34px 32px; font-family: var(--mono); font-size: 14px; line-height: 1.85; }
+  #boot .lines div { color: var(--dim); }
+  .tag { display: inline-block; min-width: 54px; }
+  .tag.ok { color: var(--accent); } .tag.warn { color: var(--warn); } .tag.info { color: var(--info); }
+  #boot .hero { margin: 26px 0 8px; opacity: 0; transform: translateY(8px); transition: .5s ease-out; }
+  #boot .hero.on { opacity: 1; transform: none; }
+  #boot h1 { margin: 0; font-family: var(--sans); font-size: clamp(34px, 6vw, 60px); font-weight: 900; color: #fff; letter-spacing: .04em; line-height: 1.15; }
+  #boot h2 { margin: 6px 0 0; font-family: var(--sans); font-size: clamp(24px, 4vw, 40px); font-weight: 900; color: var(--accent); letter-spacing: .12em; }
+  #boot .prompt { margin-top: 22px; color: var(--text); font-size: 16px; }
+  #boot .go { margin-top: 26px; }
+
+  /* ================= Ryan講金句 ================= */
+  #talk .term { height: min(620px, calc(100vh - 48px)); }
+  #talk .body { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; overflow: auto; }
+  .card {
+    position: relative; margin: 22px 0 22px 22px; border-radius: 10px; overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 38%, rgba(198, 255, 61, .18), transparent 62%),
+      linear-gradient(#141d26, #0c1218);
+    border: 1px solid var(--line); display: flex; flex-direction: column;
+  }
+  .card::before {                     /* 掃描線 */
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(transparent 0 3px, rgba(255, 255, 255, .025) 3px 4px);
+  }
+  .card .shot { flex: 1; min-height: 0; padding: 40px 18px 0; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .card .shot img.pixel { height: 58%; }
+  .card .shot img:not([src]) { visibility: hidden; }   /* 還沒有圖時不要顯示破圖圖示 */   /* 像素圖原圖很小，放太大會很怪 */
+  .card .shot img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); animation: popIn .45s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes popIn { from { opacity: 0; transform: translateY(20px) scale(.92); } }
+  .card .id {
+    position: relative; z-index: 3; padding: 14px 16px; background: rgba(8, 11, 16, .85); border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; color: var(--dim); display: grid; grid-template-columns: auto 1fr; gap: 3px 14px;
+  }
+  .card .id b { color: var(--text); font-weight: 600; }
+  .card .id .name { grid-column: 1 / -1; font-family: var(--sans); font-size: 20px; color: #fff; font-weight: 900; letter-spacing: .06em; margin-bottom: 2px; }
+  .card .id .name em { font-style: normal; font-family: var(--mono); font-size: 11px; color: #0b0f14; background: var(--accent); padding: 2px 6px; border-radius: 4px; margin-left: 8px; vertical-align: 3px; letter-spacing: 0; }
+  .card .online { position: absolute; z-index: 3; top: 14px; left: 14px; display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .card .online i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .out { padding: 26px 30px 28px; font-family: var(--mono); font-size: 14px; line-height: 1.8; display: flex; flex-direction: column; min-width: 0; }
+  .out .cmd { color: var(--text); }
+  .quote {
+    margin: 16px 0 10px; padding: 22px 26px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+    background: linear-gradient(90deg, var(--accent-dim), transparent 85%);
+    font-family: var(--sans); font-size: clamp(26px, 3.4vw, 42px); font-weight: 900; line-height: 1.45; color: #fff;
+    min-height: 3.4em; word-break: break-word;
+  }
+  .quote .mark { color: var(--accent); }
+  .meta { color: var(--dim); font-size: 12px; }
+  .actions { margin-top: auto; padding-top: 22px; display: flex; gap: 14px; align-items: center; }
+  .actions small { color: var(--dim); font-size: 12px; }
+
+  /* ================= 彩蛋：全部Ryan ================= */
+  #gallery { z-index: 40; }
+  #gallery { padding: 18px; }
+  #gallery .term { width: min(1280px, 100%); height: calc(100vh - 36px); max-height: none; }
+  #gallery .term-bar .close { margin-left: auto; cursor: pointer; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  #gallery .term-bar .close:hover { color: var(--accent); border-color: var(--accent); }
+  #gallery .term-bar span { transform: none; margin: 0 0 0 auto; }
+  .dex-head { flex: none; display: flex; align-items: baseline; gap: 14px; padding: 18px 24px 4px; }
+  .dex-head h3 { margin: 0; font-size: 26px; font-weight: 900; color: #fff; letter-spacing: .08em; }
+  .dex-head small { font-family: var(--mono); color: var(--accent); font-size: 13px; }
+  .grid { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; align-content: start; grid-auto-rows: max-content; }
+  /* 每張卡固定 3:4，圖完整顯示不裁切；空白處用同一張圖的模糊放大填滿，看起來大小一致 */
+  .tile {
+    cursor: pointer; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; text-align: left;
+    background: #0c1218; display: block; width: 100%; transition: border-color .15s, transform .15s, box-shadow .15s;
+  }
+  .tile:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 20px rgba(198, 255, 61, .15); }
+  .tile .pic { position: relative; height: 0; padding-top: 133.33%; overflow: hidden; }   /* 用 padding 撐出 3:4，不會被視窗高度壓扁 */
+  .tile .pic .bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) brightness(.55); }
+  .tile .pic .fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .tile .pic .fg.pixel { inset: 20%; width: 60%; height: 60%; image-rendering: pixelated; }
+  .tile .no { position: absolute; top: 8px; left: 8px; z-index: 1; font-family: var(--mono); font-size: 11px; font-weight: 700; color: #0b0f14; background: var(--accent); padding: 2px 7px; border-radius: 4px; }
+  .tile b { display: block; padding: 9px 12px; font-size: 14px; font-weight: 700; color: #fff; background: var(--panel-2); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* ================= 彩蛋：全部金句 ================= */
+  #quotes { z-index: 40; padding: 18px; }
+  #quotes .term { width: min(900px, 100%); height: calc(100vh - 36px); max-height: none; }
+  #quotes .term-bar span { transform: none; margin: 0 0 0 auto; }
+  #quotes .term-bar .close { margin-left: auto; cursor: pointer; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  #quotes .term-bar .close:hover { color: var(--accent); border-color: var(--accent); }
+  #quotes .cmd { flex: none; padding: 18px 24px 6px; font-family: var(--mono); font-size: 14px; }
+  .qlist { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 8px 24px 24px; list-style: none; }
+  .qlist li {
+    display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: baseline;
+    padding: 12px 14px; border-left: 3px solid transparent; border-radius: 0 8px 8px 0; transition: background .15s, border-color .15s;
+  }
+  .qlist li:nth-child(odd) { background: rgba(255, 255, 255, .02); }
+  .qlist li:hover { background: linear-gradient(90deg, var(--accent-dim), transparent 85%); border-left-color: var(--accent); }
+  .qlist .n { font-family: var(--mono); font-size: 12px; color: var(--dim); text-align: right; }
+  .qlist .t { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.5; word-break: break-word; }
+  .qlist .t::before { content: "「"; color: var(--accent); }
+  .qlist .t::after { content: "」"; color: var(--accent); }
+
+  .viewer {
+    position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px 70px;
+    background: rgba(4, 6, 9, .9); backdrop-filter: blur(6px); cursor: zoom-out;
+  }
+  .viewer.on { display: flex; animation: fade .2s ease-out; }
+  .viewer img { max-width: 100%; max-height: calc(100vh - 120px); object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .6)); }
+  .viewer img.pixel { image-rendering: pixelated; width: min(60vh, 100%); }
+  .viewer .cap { font-family: var(--mono); font-size: 13px; color: var(--dim); }
+  .viewer .cap b { font-family: var(--sans); color: #fff; font-size: 18px; margin-right: 10px; }
+  .viewer .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; cursor: pointer; }
+  .viewer .nav:hover { border-color: var(--accent); color: var(--accent); }
+  .viewer .prev { left: 14px; } .viewer .next { right: 14px; }
+
+  @media (max-width: 760px) {
+    #talk .term { height: calc(100vh - 48px); }
+    #talk .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .card { margin: 16px 16px 0; }
+    .card .shot { flex: none; height: 32vh; }
+    .out { padding: 18px 18px 22px; }
+    .actions small { display: none; }
+    #gallery { padding: 8px; }
+    #gallery .term { height: calc(100vh - 16px); }
+    .dex-head { padding: 14px 14px 0; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 14px 16px; }
+    .tile b { font-size: 12px; padding: 7px 9px; }
+  }
+  /* 左上角：回選人畫面 */
+  .home {
+    position: fixed; top: 14px; left: 16px; z-index: 35;
+    font-family: var(--mono); font-size: 12px; color: var(--dim); text-decoration: none;
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: rgba(15, 21, 28, .8);
+    transition: color .2s, border-color .2s;
+  }
+  .home:hover { color: var(--accent); border-color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
+  }
+</style>
+</head>
+<body>
+
+<main id="room"><div id="floor"></div></main>
+<a class="home" href="../index.html">← 換人</a>
+
+<!-- 開頭 -->
+<section class="overlay" id="boot">
+  <div class="term">
+    <div class="term-bar"><i></i><button class="egg" aria-label="全部Ryan"></button><button class="egg2" aria-label="全部金句"></button><span>ryan@iad-prod-01: ~</span></div>
+    <div class="body">
+      <div class="lines" id="bootLines"></div>
+      <div class="hero" id="hero">
+        <h1>上班無聊了嗎？</h1>
+        <h2>找找 Ryan</h2>
+        <div class="prompt"><span class="ps">$</span>find / -name "Ryan"<span class="cursor"></span></div>
+        <div class="go"><button class="btn" id="start">找 Ryan<kbd>Enter ↵</kbd></button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Ryan講金句 -->
+<section class="overlay on" id="talk">
+  <div class="term">
+    <div class="term-bar"><i></i><button class="egg" aria-label="全部Ryan"></button><button class="egg2" aria-label="全部金句"></button><span>ryan@iad-prod-01: ~/金句</span></div>
+    <div class="body">
+      <div class="card">
+        <div class="online"><i></i>ONLINE</div>
+        <div class="shot" id="shotBox" title="點 Ryan換下一句"><img id="shot" alt="Ryan"></div>
+        <div class="id">
+          <div class="name">Ryan<em>PM</em></div>
+          <span>STYLE</span><b id="style">—</b>
+        </div>
+      </div>
+      <div class="out">
+        <div class="cmd"><span class="ps">$</span>cat Ryan/金句.txt | shuf -n 1</div>
+        <div class="quote"><span class="mark">「</span><span id="quote"></span><span class="mark" id="quoteEnd"></span></div>
+        <div class="meta" id="meta"></div>
+        <div class="actions">
+          <button class="btn" id="next">下一句<kbd>Enter ↵</kbd></button>
+          <small>點 Ryan也可以</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 彩蛋：全部Ryan -->
+<section class="overlay" id="gallery">
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span id="galleryTitle">ryan@iad-prod-01: ~/圖片</span><button class="close" id="galleryClose">esc ✕</button></div>
+    <div class="dex-head"><h3>Ryan 圖鑑</h3><small id="dexCount"></small></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+<!-- 彩蛋：全部金句 -->
+<section class="overlay" id="quotes">
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>ryan@iad-prod-01: ~/金句</span><button class="close" id="quotesClose">esc ✕</button></div>
+    <div class="cmd"><span class="ps">$</span>cat -n Ryan/金句.txt <span class="meta" id="quotesCount"></span></div>
+    <ol class="qlist" id="qlist"></ol>
+  </div>
+</section>
+
+<div class="viewer" id="viewer">
+  <button class="nav prev" id="vPrev" aria-label="上一張">‹</button>
+  <img id="vImg" alt="">
+  <div class="cap" id="vCap"></div>
+  <button class="nav next" id="vNext" aria-label="下一張">›</button>
+</div>
+
+<script src="金句.js"></script>
+<script src="圖片清單.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+  const QUOTES = (window.RYAN_QUOTES || []).filter(Boolean);
+  const CFG = window.RYAN_IMAGES || {};
+  const IMAGES = (CFG.show || []).slice();
+
+  if (CFG.avatar) $('favicon').href = CFG.avatar;
+
+  /* ---------------- 背景機櫃（純裝飾） ---------------- */
+  const room = $('room');
+  function led() {
+    const r = Math.random();
+    const c = r < .78 ? '' : r < .94 ? 'var(--info)' : 'var(--warn)';
+    return `<i class="led${Math.random() < .12 ? ' off' : ''}" style="--d:${rand(.4, 2.6).toFixed(2)}s;--dl:${rand(0, 2).toFixed(2)}s;${c ? '--c:' + c : ''}"></i>`;
+  }
+  function unit(size) {
+    const type = size === 1 ? pick(['srv', 'srv', 'sw', 'blank']) : pick(['srv', 'disk', 'disk', 'blank']);
+    let inner = '';
+    if (type === 'srv') inner = led() + led() + '<span class="grill"></span>' + led();
+    if (type === 'disk') for (let i = 0; i < 4; i++) inner += `<span class="bay" style="--d:${rand(.2, 1.4).toFixed(2)}s;--dl:${rand(0, 1).toFixed(2)}s"></span>`;
+    if (type === 'sw') for (let i = 0; i < 12; i++) inner += Math.random() < .55 ? `<i class="port on" style="--d:${rand(.15, 1).toFixed(2)}s;--dl:${rand(0, 1).toFixed(2)}s"></i>` : '<i class="port"></i>';
+    return `<div class="u ${type}" style="--size:${size}">${inner}</div>`;
+  }
+  function layout() {
+    room.querySelectorAll('.rack').forEach(r => r.remove());
+    const W = room.clientWidth, H = room.clientHeight;
+    const n = W < 640 ? 3 : W < 1050 ? 4 : 5;
+    const gapK = .78;
+    const w = Math.min(190, W / (n + (n - 1) * gapK + 1.8));
+    const h = Math.min(H * .6, w * 3.3);
+    const bottom = H * .83;
+    const x0 = (W - (n * w + (n - 1) * w * gapK)) / 2;
+    $('floor').style.top = bottom + 'px';
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('div');
+      el.className = 'rack';
+      Object.assign(el.style, { left: x0 + i * w * (1 + gapK) + 'px', top: bottom - h + 'px', width: w + 'px', height: h + 'px' });
+      let html = `<div class="plate"><span>RACK-${pad(i + 1)}</span><span>${pick(['42U', 'PROD', 'DB', 'AP', 'IAD'])}</span></div>`;
+      let left = 16;
+      while (left > 0) { const s = Math.min(left, pick([1, 1, 1, 2, 2, 3])); html += unit(s); left -= s; }
+      el.innerHTML = html;
+      room.appendChild(el);
+    }
+  }
+
+  /* ---------------- 金句：一輪都講過才重複，圖片不連續重複 ---------------- */
+  let bag = [], lastImg = null, typing = 0, curText = '', count = 0;
+  function nextQuote() {
+    if (!QUOTES.length) return -1;
+    if (!bag.length) bag = QUOTES.map((_, i) => i).sort(() => Math.random() - .5);
+    return bag.pop();
+  }
+  let firstImg = null;                       // 開頭就先決定第一張，優先載入
+  function nextImage() {
+    if (firstImg) { const f = firstImg; firstImg = null; return f; }
+    const pool = IMAGES.length > 1 ? IMAGES.filter(i => i !== lastImg) : IMAGES;
+    return (lastImg = pick(pool));
+  }
+
+  // 預先載入並解碼圖片，換句時圖跟字才能同時出現。成功回傳 true，失敗回傳 false
+  const cache = {};
+  function load(src) {
+    if (!cache[src]) {
+      const img = new Image();
+      cache[src] = new Promise(ok => {
+        img.onload = () => (img.decode ? img.decode() : Promise.resolve()).then(() => ok(true), () => ok(true));
+        img.onerror = () => ok(false);
+        img.src = src;
+      });
+    }
+    return cache[src];
+  }
+  // 背景預載：第一張先載，其餘一次只載兩張，避免全部同時下載拖慢第一張
+  function preload() {
+    if (!IMAGES.length) return;
+    firstImg = lastImg = pick(IMAGES);
+    const rest = IMAGES.filter(i => i && i !== firstImg);
+    const worker = () => rest.length ? load(rest.shift().src).then(worker) : null;
+    load(firstImg.src).then(() => { worker(); worker(); });
+  }
+
+  let loading = false, token = 0;
+  async function say() {
+    const my = ++token;
+    loading = true;
+    count++;
+    const qi = nextQuote();
+    const item = nextImage();
+    const ok = item ? await load(item.src) : false;   // 等圖片好了再一起換
+    if (my !== token) return;
+    loading = false;
+
+    curText = qi >= 0 ? QUOTES[qi] : '（金句.js 裡還沒有金句）';
+    const shot = $('shot');
+    if (item && ok) {                          // 載入失敗就保留上一張，不顯示破圖
+      shot.className = item.pixel ? 'pixel' : '';
+      shot.style.imageRendering = item.pixel ? 'pixelated' : '';
+      shot.src = item.src;
+      $('style').textContent = item.name || '—';
+      shot.style.animation = 'none'; shot.offsetHeight; shot.style.animation = '';
+    }
+
+    $('meta').textContent = qi >= 0 ? `#${pad(qi + 1, 3)} / ${pad(QUOTES.length, 3)}` : '';
+    $('quote').textContent = '';
+    $('quoteEnd').textContent = '';
+    clearInterval(typing);
+    const chars = [...curText];
+    let i = 0;
+    typing = setInterval(() => {
+      $('quote').textContent += chars[i++] || '';
+      if (i >= chars.length) finish();
+    }, 60);
+  }
+  function finish() {
+    clearInterval(typing);
+    $('quote').textContent = curText;
+    $('quoteEnd').textContent = '」';
+  }
+  // 還在打字就先整句顯示，再按一次才換下一句
+  function next() {
+    if (loading) return;                       // 圖還在載入，別重複觸發
+    if (!$('quoteEnd').textContent) finish();
+    else say();
+  }
+
+  /* ---------------- 彩蛋：全部Ryan ---------------- */
+  let built = false, vi = -1;
+  const galleryOpen = () => $('gallery').classList.contains('on');
+  function openGallery() {
+    if (!built) {
+      built = true;
+      const total = IMAGES.length;
+      let shown = total;
+      const count = () => $('dexCount').textContent = `已收集 ${pad(shown, 3)} / ${pad(total, 3)}`;
+      count();
+      IMAGES.forEach((item, i) => {
+        const b = document.createElement('button');
+        b.className = 'tile';
+        b.innerHTML = '<div class="pic"><img class="bg" alt=""><img class="fg" alt=""><span class="no"></span></div><b></b>';
+        const [bg, fg] = b.querySelectorAll('img');
+        bg.src = fg.src = item.src;
+        fg.alt = item.name || '';
+        if (item.pixel) { fg.classList.add('pixel'); bg.style.imageRendering = 'pixelated'; }
+        fg.onerror = () => { b.remove(); shown--; count(); };   // 找不到的圖就不顯示，不要破圖
+        b.querySelector('.no').textContent = 'No.' + pad(i + 1, 3);
+        b.querySelector('b').textContent = item.name || '—';
+        b.addEventListener('click', () => view(i));
+        $('grid').appendChild(b);
+      });
+    }
+    $('gallery').classList.add('on');
+  }
+  function closeGallery() { closeViewer(); $('gallery').classList.remove('on'); }
+  function view(i) {
+    if (!IMAGES.length) return;
+    vi = (i + IMAGES.length) % IMAGES.length;
+    const item = IMAGES[vi];
+    $('vImg').src = item.src;
+    $('vImg').className = item.pixel ? 'pixel' : '';
+    $('vCap').innerHTML = '';
+    const name = document.createElement('b');
+    name.textContent = item.name || '—';
+    $('vCap').append(name, `${pad(vi + 1, 2)} / ${pad(IMAGES.length, 2)}`);
+    $('viewer').classList.add('on');
+  }
+  function closeViewer() { $('viewer').classList.remove('on'); vi = -1; }
+
+  document.querySelectorAll('.egg').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); b.blur(); openGallery(); }));
+  $('galleryClose').addEventListener('click', closeGallery);
+  $('gallery').addEventListener('click', e => { if (e.target === $('gallery')) closeGallery(); });
+  $('viewer').addEventListener('click', closeViewer);
+  $('vPrev').addEventListener('click', e => { e.stopPropagation(); view(vi - 1); });
+  $('vNext').addEventListener('click', e => { e.stopPropagation(); view(vi + 1); });
+
+  /* ---------------- 彩蛋：全部金句 ---------------- */
+  let qBuilt = false;
+  const quotesOpen = () => $('quotes').classList.contains('on');
+  function openQuotes() {
+    if (!qBuilt) {
+      qBuilt = true;
+      $('quotesCount').textContent = `# 共 ${QUOTES.length} 句`;
+      QUOTES.forEach((q, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="n"></span><span class="t"></span>';
+        li.querySelector('.n').textContent = pad(i + 1, 3);
+        li.querySelector('.t').textContent = q;
+        $('qlist').appendChild(li);
+      });
+    }
+    $('quotes').classList.add('on');
+    $('qlist').scrollTop = 0;
+  }
+  function closeQuotes() { $('quotes').classList.remove('on'); }
+  document.querySelectorAll('.egg2').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); b.blur(); openQuotes(); }));
+  $('quotesClose').addEventListener('click', closeQuotes);
+  $('quotes').addEventListener('click', e => { if (e.target === $('quotes')) closeQuotes(); });
+
+  /* ---------------- 開頭 ---------------- */
+  const BOOT = [
+    ['ok', '已連線 iad-prod-01'],
+    ['ok', '已掛載 /dev/咖啡因'],
+    ['warn', '上班精神值 12%'],
+    ['info', '偵測到服務 boredom.service 佔用 98% CPU'],
+    ['info', '建議處置：找找 Ryan'],
+  ];
+  function boot() {
+    const box = $('bootLines');
+    BOOT.forEach(([lv, text], i) => setTimeout(() => {
+      const d = document.createElement('div');
+      d.innerHTML = `<span class="tag ${lv}">${{ ok: '[ OK ]', warn: '[WARN]', info: '[INFO]' }[lv]}</span> `;
+      d.appendChild(document.createTextNode(text));
+      box.appendChild(d);
+    }, 180 + i * 260));
+    setTimeout(() => $('hero').classList.add('on'), 180 + BOOT.length * 260 + 150);
+  }
+  function start() {
+    if (!$('boot').classList.contains('on')) return;
+    $('boot').classList.remove('on');
+    $('talk').classList.add('on');
+    setTimeout(say, 250);
+  }
+
+  /* ---------------- 事件 ---------------- */
+  $('start').addEventListener('click', start);
+  $('next').addEventListener('click', next);
+  $('shotBox').addEventListener('click', next);
+  addEventListener('keydown', e => {
+    if (quotesOpen()) {
+      if (e.key === 'Escape') closeQuotes();
+      return;
+    }
+    if (galleryOpen()) {
+      if (e.key === 'Escape') vi >= 0 ? closeViewer() : closeGallery();
+      if (vi >= 0 && e.key === 'ArrowLeft') view(vi - 1);
+      if (vi >= 0 && e.key === 'ArrowRight') view(vi + 1);
+      return;
+    }
+    if (e.key !== 'Enter' && e.code !== 'Space') return;
+    e.preventDefault();
+    if ($('boot').classList.contains('on')) start();
+    else next();
+  });
+  let rz = 0;
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 150); });
+
+  layout();
+  setTimeout(say, 250);                       // 從首頁選完人直接講金句
+  preload();                                   // 開頭動畫時就在背景預載
+})();
+</script>
+</body>
+</html>
