@@ -22,6 +22,7 @@
   }
   * { box-sizing: border-box; }
   * { scrollbar-width: thin; scrollbar-color: #2a3846 transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
   body { font-family: var(--sans); color: var(--text); -webkit-tap-highlight-color: transparent; }
   button { font: inherit; color: inherit; }
@@ -83,7 +84,7 @@
   .overlay.on { display: flex; animation: fade .3s ease-out; }
   @keyframes fade { from { opacity: 0; } }
   .term {
-    width: min(980px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+    width: min(980px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); display: flex; flex-direction: column;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
     box-shadow: 0 40px 120px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .03), 0 0 80px rgba(198, 255, 61, .06);
     animation: rise .4s cubic-bezier(.2, 1.2, .4, 1);
@@ -104,7 +105,7 @@
   .term-bar .egg2 { border: 0; padding: 0; margin: 0; cursor: pointer; transition: box-shadow .2s, transform .15s; }
   .term-bar .egg2:hover { box-shadow: 0 0 8px #28c840; transform: scale(1.15); }
   .term-bar .egg2:focus { outline: none; }
-  .term-bar span { margin: 0 auto; transform: translateX(-24px); }
+  .term-bar span { margin: 0 auto; transform: translateX(-24px); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btn {
     cursor: pointer; border-radius: 8px; padding: 12px 22px; font-size: 15px; font-weight: 700;
     border: 1px solid var(--accent); background: var(--accent); color: #0b0f14;
@@ -120,7 +121,7 @@
   /* ================= 開頭 ================= */
   #boot { background: radial-gradient(ellipse at center, rgba(8, 11, 16, .75), rgba(4, 6, 9, .96)); }
   #boot .term { width: min(720px, 100%); }
-  #boot .body { padding: 28px 34px 32px; font-family: var(--mono); font-size: 14px; line-height: 1.85; }
+  #boot .body { min-height: 0; overflow: auto; padding: 28px 34px 32px; font-family: var(--mono); font-size: 14px; line-height: 1.85; }
   #boot .lines div { color: var(--dim); }
   .tag { display: inline-block; min-width: 54px; }
   .tag.ok { color: var(--accent); } .tag.warn { color: var(--warn); } .tag.info { color: var(--info); }
@@ -132,7 +133,7 @@
   #boot .go { margin-top: 26px; }
 
   /* ================= 新奇講金句 ================= */
-  #talk .term { height: min(620px, calc(100vh - 48px)); }
+  #talk .term { height: min(620px, calc(100vh - 48px)); height: min(620px, calc(100dvh - 48px)); }
   #talk .body { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; overflow: auto; }
   .card {
     position: relative; margin: 22px 0 22px 22px; border-radius: 10px; overflow: hidden;
@@ -176,7 +177,7 @@
   /* ================= 彩蛋：全部新奇 ================= */
   #gallery { z-index: 40; }
   #gallery { padding: 18px; }
-  #gallery .term { width: min(1280px, 100%); height: calc(100vh - 36px); max-height: none; }
+  #gallery .term { width: min(1280px, 100%); height: calc(100vh - 36px); height: calc(100dvh - 36px); max-height: none; }
   #gallery .term-bar .close { margin-left: auto; cursor: pointer; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
   #gallery .term-bar .close:hover { color: var(--accent); border-color: var(--accent); }
   #gallery .term-bar span { transform: none; margin: 0 0 0 auto; }
@@ -198,7 +199,7 @@
   .tile b { display: block; padding: 9px 12px; font-size: 14px; font-weight: 700; color: #fff; background: var(--panel-2); border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* ================= 彩蛋：全部金句 ================= */
   #quotes { z-index: 40; padding: 18px; }
-  #quotes .term { width: min(900px, 100%); height: calc(100vh - 36px); max-height: none; }
+  #quotes .term { width: min(900px, 100%); height: calc(100vh - 36px); height: calc(100dvh - 36px); max-height: none; }
   #quotes .term-bar span { transform: none; margin: 0 0 0 auto; }
   #quotes .term-bar .close { margin-left: auto; cursor: pointer; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
   #quotes .term-bar .close:hover { color: var(--accent); border-color: var(--accent); }
@@ -220,7 +221,7 @@
     background: rgba(4, 6, 9, .9); backdrop-filter: blur(6px); cursor: zoom-out;
   }
   .viewer.on { display: flex; animation: fade .2s ease-out; }
-  .viewer img { max-width: 100%; max-height: calc(100vh - 120px); object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .6)); }
+  .viewer img { max-width: 100%; max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .6)); }
   .viewer img.pixel { image-rendering: pixelated; width: min(60vh, 100%); }
   .viewer .cap { font-family: var(--mono); font-size: 13px; color: var(--dim); }
   .viewer .cap b { font-family: var(--sans); color: #fff; font-size: 18px; margin-right: 10px; }
@@ -229,14 +230,28 @@
   .viewer .prev { left: 14px; } .viewer .next { right: 14px; }
 
   @media (max-width: 760px) {
-    #talk .term { height: calc(100vh - 48px); }
-    #talk .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-    .card { margin: 16px 16px 0; }
-    .card .shot { flex: none; height: 32vh; }
-    .out { padding: 18px 18px 22px; }
+    /* 上方留位置給「← 換人」，才不會蓋住彩蛋小圈圈 */
+    .overlay { padding: 50px 12px 12px; }
+    .term { max-height: calc(100vh - 62px); max-height: calc(100dvh - 62px); }
+    #talk .term { height: calc(100vh - 62px); height: calc(100dvh - 62px); }
+    #talk .body { grid-template-columns: 1fr; grid-template-rows: max-content minmax(max-content, 1fr); }
+    #boot .body { padding: 20px 18px 24px; font-size: 13px; }
+    .card { margin: 14px 14px 0; }
+    .card .shot { flex: none; height: 32vh; height: 32dvh; min-height: 180px; padding-top: 36px; }
+    .out { padding: 16px 16px 20px; }
+    .quote { margin: 12px 0 8px; padding: 16px 18px; font-size: clamp(22px, 6.5vw, 30px); min-height: 3em; }
+    .actions { padding-top: 16px; }
     .actions small { display: none; }
-    #gallery { padding: 8px; }
-    #gallery .term { height: calc(100vh - 16px); }
+    #gallery, #quotes { padding: 8px; }
+    #gallery .term, #quotes .term { height: calc(100vh - 16px); height: calc(100dvh - 16px); }
+    #quotes .cmd { padding: 14px 14px 4px; font-size: 13px; }
+    .qlist { padding: 6px 10px 16px; }
+    .qlist li { grid-template-columns: 30px 1fr; gap: 8px; padding: 10px 10px; }
+    .qlist .t { font-size: 16px; }
+    .viewer { padding: 20px 12px 80px; }
+    .viewer img { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); }
+    .viewer .nav { top: auto; bottom: 20px; transform: none; }
+    .viewer .prev { left: calc(50% - 56px); } .viewer .next { right: calc(50% - 56px); }
     .dex-head { padding: 14px 14px 0; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 14px 16px; }
     .tile b { font-size: 12px; padding: 7px 9px; }
@@ -249,6 +264,18 @@
     transition: color .2s, border-color .2s;
   }
   .home:hover { color: var(--accent); border-color: var(--accent); }
+  /* 手機橫放：畫面很矮，圖跟金句改回左右並排 */
+  @media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+    .overlay { padding: 8px 12px 8px 96px; }
+    .term, #talk .term { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }
+    #talk .body { grid-template-columns: minmax(180px, 32%) 1fr; grid-template-rows: none; }
+    .card { margin: 12px 0 12px 12px; }
+    .card .shot { flex: 1; height: auto; min-height: 0; }
+    .card .id { padding: 8px 12px; }
+    .quote { font-size: clamp(20px, 3.4vw, 28px); padding: 12px 16px; min-height: 0; }
+    #gallery, #quotes { padding: 8px 8px 8px 96px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
   }
