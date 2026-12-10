@@ -256,6 +256,31 @@
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 14px 16px; }
     .tile b { font-size: 12px; padding: 7px 9px; }
   }
+  /* ================= 存成小卡 ================= */
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .btn.ghost:hover { background: var(--accent-dim); }
+  #share { z-index: 45; }
+  #share .term { width: min(820px, 100%); }
+  #share .term-bar .close { margin-left: auto; cursor: pointer; border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  #share .term-bar .close:hover { color: var(--accent); border-color: var(--accent); }
+  #share .term-bar span { transform: none; margin: 0 0 0 auto; }
+  .share-body { min-height: 0; overflow: auto; padding: 20px 24px 22px; display: flex; flex-direction: column; gap: 16px; }
+  .share-body .preview { display: flex; justify-content: center; align-items: center; min-height: 160px; border-radius: 10px; padding: 18px;
+    background: repeating-conic-gradient(#e9edf1 0 25%, #f7f9fb 0 50%) 0 0 / 18px 18px; }   /* 淺色底：模擬貼在信裡的樣子 */
+  .share-body .preview img { display: block; max-width: 100%; height: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); border-radius: 14px; }
+  .share-body .preview .msg { font-family: var(--mono); font-size: 13px; color: #445; }
+  .share-act { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .share-act small { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .share-act small.ok { color: var(--accent); }
+  .share-act small.err { color: var(--warn); }
+  @media (max-width: 760px) {
+    #share { padding: 12px; }
+    .share-body { padding: 14px; }
+    .share-body .preview { padding: 10px; }
+    .actions .btn { padding: 12px 16px; }
+    .actions .btn kbd { display: none; }
+  }
+
   /* 左上角：回選人畫面 */
   .home {
     position: fixed; top: 14px; left: 16px; z-index: 35;
@@ -321,6 +346,7 @@
         <div class="meta" id="meta"></div>
         <div class="actions">
           <button class="btn" id="next">下一句<kbd>Enter ↵</kbd></button>
+          <button class="btn ghost" id="cardBtn">存成小卡</button>
           <small>點 Ryan也可以</small>
         </div>
       </div>
@@ -342,6 +368,21 @@
     <div class="term-bar"><i></i><i></i><i></i><span>ryan@iad-prod-01: ~/金句</span><button class="close" id="quotesClose">esc ✕</button></div>
     <div class="cmd"><span class="ps">$</span>cat -n Ryan/金句.txt <span class="meta" id="quotesCount"></span></div>
     <ol class="qlist" id="qlist"></ol>
+  </div>
+</section>
+
+<!-- 存成小卡 -->
+<section class="overlay" id="share">
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>~/小卡.png</span><button class="close" id="shareClose">esc ✕</button></div>
+    <div class="share-body">
+      <div class="preview" id="sharePreview"></div>
+      <div class="share-act">
+        <button class="btn" id="shareDownload">下載 PNG</button>
+        <button class="btn ghost" id="shareCopy">複製圖片</button>
+        <small id="shareMsg">複製後直接在信件裡 Ctrl+V 貼上</small>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -581,11 +622,195 @@
     setTimeout(say, 250);
   }
 
+  /* ---------------- 存成小卡：把目前的金句＋圖畫成 PNG ---------------- */
+  let shareBlob = null, shareUrl = '', shareName = '';
+  const shareOpen = () => $('share').classList.contains('on');
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  // 中文逐字換行，英文單字不拆開；標點不放在行首
+  function wrap(g, text, maxW) {
+    const tokens = text.match(/[A-Za-z0-9_.'’-]+|\s+|./gu) || [];
+    const lines = []; let line = '';
+    for (const t of tokens) {
+      if (line && g.measureText(line + t).width > maxW && !/^[，。、！？：；」』）,.!?:;)]$/.test(t)) {
+        lines.push(line.trimEnd()); line = t.trimStart();
+      } else line += t;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  async function drawCard() {
+    const css = getComputedStyle(document.documentElement);
+    const C = k => css.getPropertyValue(k).trim();
+    const ACC = C('--accent'), SANS = C('--sans'), MONO = C('--mono');
+    const nameEl = document.querySelector('#talk .card .name');
+    const job = nameEl.querySelector('em') ? nameEl.querySelector('em').textContent : '';
+    const who = nameEl.firstChild.textContent.trim();
+    const host = document.querySelector('#talk .term-bar span').textContent;
+    const cmd = document.querySelector('#talk .out .cmd').textContent.replace(/^\$/, '').trim();
+    const style = $('style').textContent;
+    const meta = $('meta').textContent;
+    const shot = $('shot');
+    const pixel = shot.classList.contains('pixel');
+
+    const W = 720, H = 380, S = 2;               // 邏輯尺寸 720×380，輸出 2 倍（1440×760）才清晰
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const g = cv.getContext('2d');
+    g.scale(S, S);
+
+    // 外框
+    roundRect(g, 0.5, 0.5, W - 1, H - 1, 16);
+    g.fillStyle = C('--panel'); g.fill();
+    g.save(); g.clip();
+    const glow = g.createRadialGradient(W * .7, 0, 0, W * .7, 0, W * .6);
+    glow.addColorStop(0, 'rgba(92, 200, 255, .08)'); glow.addColorStop(1, 'rgba(92, 200, 255, 0)');
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // 標題列
+    g.fillStyle = C('--panel-2'); g.fillRect(0, 0, W, 34);
+    g.fillStyle = C('--line'); g.fillRect(0, 34, W, 1);
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { g.beginPath(); g.arc(20 + i * 17, 17, 5, 0, 7); g.fillStyle = c; g.fill(); });
+    g.font = `12px ${MONO}`; g.fillStyle = C('--dim'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(host, W / 2, 18);
+    g.restore();
+    roundRect(g, 0.5, 0.5, W - 1, H - 1, 16);
+    g.strokeStyle = C('--line'); g.lineWidth = 1; g.stroke();
+
+    // 左邊：人物卡
+    const px = 18, py = 52, pw = 220, ph = H - py - 18;
+    g.save();
+    roundRect(g, px, py, pw, ph, 12); g.clip();
+    const bg = g.createLinearGradient(0, py, 0, py + ph);
+    bg.addColorStop(0, '#141d26'); bg.addColorStop(1, '#0c1218');
+    g.fillStyle = bg; g.fillRect(px, py, pw, ph);
+    const rg = g.createRadialGradient(px + pw / 2, py + ph * .4, 0, px + pw / 2, py + ph * .4, pw * .7);
+    rg.addColorStop(0, 'rgba(198, 255, 61, .18)'); rg.addColorStop(1, 'rgba(198, 255, 61, 0)');
+    g.fillStyle = rg; g.fillRect(px, py, pw, ph);
+    if (shot.src && shot.complete && shot.naturalWidth) {
+      const boxW = pw - 20, boxH = ph - 40;
+      let k = Math.min(boxW / shot.naturalWidth, boxH / shot.naturalHeight);
+      if (pixel) k = Math.min(k, boxH * .6 / shot.naturalHeight);   // 像素圖別放太大
+      const iw = shot.naturalWidth * k, ih = shot.naturalHeight * k;
+      g.imageSmoothingEnabled = !pixel;
+      g.shadowColor = 'rgba(0, 0, 0, .6)'; g.shadowBlur = 20; g.shadowOffsetY = 8;
+      g.drawImage(shot, px + (pw - iw) / 2, py + ph - ih, iw, ih);
+      g.shadowColor = 'transparent';
+    }
+    g.fillStyle = 'rgba(255, 255, 255, .025)';                 // 掃描線
+    for (let y = py + 3; y < py + ph; y += 4) g.fillRect(px, y, pw, 1);
+    g.restore();
+    roundRect(g, px + .5, py + .5, pw - 1, ph - 1, 12);
+    g.strokeStyle = C('--line'); g.stroke();
+    g.beginPath(); g.arc(px + 16, py + 17, 3.5, 0, 7); g.fillStyle = ACC; g.shadowColor = ACC; g.shadowBlur = 8; g.fill(); g.shadowBlur = 0;
+    g.font = `bold 10px ${MONO}`; g.textAlign = 'left'; g.fillText('ONLINE', px + 25, py + 18);
+
+    // 右邊：指令＋金句
+    const qx = px + pw + 24, qw = W - qx - 26;
+    g.font = `bold 13px ${MONO}`; g.textBaseline = 'alphabetic';
+    g.fillStyle = ACC; g.fillText('$', qx, 76);
+    g.fillStyle = C('--text'); g.fillText(cmd, qx + 16, 76);
+
+    const text = '「' + curText + '」';
+    const top = 96, bottom = H - 84;
+    let size = 36, lines, lh;
+    for (; size >= 16; size -= 2) {
+      g.font = `900 ${size}px ${SANS}`;
+      lh = size * 1.42;
+      lines = wrap(g, text, qw - 40);
+      if (lines.length * lh + 36 <= bottom - top) break;
+    }
+    const bh = Math.max(lines.length * lh + 36, 96);
+    const by = top + (bottom - top - bh) / 2;
+    const qg = g.createLinearGradient(qx, 0, qx + qw, 0);
+    qg.addColorStop(0, 'rgba(198, 255, 61, .14)'); qg.addColorStop(.85, 'rgba(198, 255, 61, 0)');
+    g.fillStyle = qg; g.fillRect(qx, by, qw, bh);
+    g.fillStyle = ACC; g.fillRect(qx, by, 3, bh);
+    g.textBaseline = 'middle';
+    const ty = by + (bh - lines.length * lh) / 2 + lh / 2;
+    lines.forEach((ln, i) => {
+      let x = qx + 22;
+      for (const ch of ln) {                       // 引號用螢光綠，其他白色
+        g.fillStyle = (ch === '「' || ch === '」') ? ACC : '#fff';
+        g.fillText(ch, x, ty + i * lh);
+        x += g.measureText(ch).width;
+      }
+    });
+
+    // 署名
+    const sy = H - 46;
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.font = `900 22px ${SANS}`; g.fillStyle = '#fff';
+    g.fillText('— ' + who, qx, sy + 8);
+    let nx = qx + g.measureText('— ' + who).width + 10;
+    if (job) {
+      g.font = `bold 11px ${MONO}`;
+      const jw = g.measureText(job).width + 12;
+      roundRect(g, nx, sy - 10, jw, 18, 4); g.fillStyle = ACC; g.fill();
+      g.fillStyle = '#0b0f14'; g.fillText(job, nx + 6, sy + 3);
+    }
+    g.font = `11px ${MONO}`; g.fillStyle = C('--dim');
+    g.fillText(style && style !== '—' ? 'STYLE  ' + style : '', qx, sy + 28);
+    g.textAlign = 'right';
+    g.fillText(meta, W - 26, sy + 28);
+
+    return new Promise((ok, fail) => {
+      try { cv.toBlob(b => b ? ok(b) : fail(new Error('toBlob')), 'image/png'); } catch (e) { fail(e); }
+    });
+  }
+  async function openShare() {
+    if (!curText) return;
+    if (!$('quoteEnd').textContent) finish();     // 還在打字就先整句顯示
+    $('shareMsg').className = ''; $('shareMsg').textContent = '複製後直接在信件裡 Ctrl+V 貼上';
+    $('sharePreview').innerHTML = '<span class="msg">產生中…</span>';
+    $('share').classList.add('on');
+    try {
+      shareBlob = await drawCard();
+    } catch (e) {
+      shareBlob = null;
+      $('sharePreview').innerHTML = '<span class="msg">無法產生圖片：請用網址開啟網頁（直接雙擊本機檔案開啟時，瀏覽器不允許匯出圖片）</span>';
+      return;
+    }
+    if (shareUrl) URL.revokeObjectURL(shareUrl);
+    shareUrl = URL.createObjectURL(shareBlob);
+    const who = document.querySelector('#talk .card .name').firstChild.textContent.trim();
+    shareName = `${who}金句${($('meta').textContent.match(/#(\d+)/) || ['', ''])[1]}.png`;
+    const img = new Image();
+    img.src = shareUrl; img.alt = '金句小卡'; img.width = 720;
+    $('sharePreview').replaceChildren(img);
+    $('shareCopy').hidden = !(navigator.clipboard && window.ClipboardItem);
+  }
+  function closeShare() { $('share').classList.remove('on'); }
+  $('cardBtn').addEventListener('click', e => { e.currentTarget.blur(); openShare(); });
+  $('shareClose').addEventListener('click', closeShare);
+  $('share').addEventListener('click', e => { if (e.target === $('share')) closeShare(); });
+  $('shareDownload').addEventListener('click', () => {
+    if (!shareBlob) return;
+    const a = document.createElement('a');
+    a.href = shareUrl; a.download = shareName;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('shareCopy').addEventListener('click', async () => {
+    if (!shareBlob) return;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareBlob })]);
+      $('shareMsg').className = 'ok'; $('shareMsg').textContent = '✓ 已複製，到信件裡 Ctrl+V 貼上';
+    } catch (e) {
+      $('shareMsg').className = 'err'; $('shareMsg').textContent = '這個瀏覽器不能複製圖片，請改用下載';
+    }
+  });
+
   /* ---------------- 事件 ---------------- */
   $('start').addEventListener('click', start);
   $('next').addEventListener('click', next);
   $('shotBox').addEventListener('click', next);
   addEventListener('keydown', e => {
+    if (shareOpen()) {
+      if (e.key === 'Escape') closeShare();
+      return;
+    }
     if (quotesOpen()) {
       if (e.key === 'Escape') closeQuotes();
       return;
