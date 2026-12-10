@@ -396,7 +396,7 @@
       const el = document.createElement('div');
       el.className = 'rack';
       Object.assign(el.style, { left: x0 + i * w * (1 + gapK) + 'px', top: bottom - h + 'px', width: w + 'px', height: h + 'px' });
-      let html = `<div class="plate"><span>RACK-${pad(i + 1)}</span><span>${pick(['42U', 'PROD', 'DB', 'AP', 'CAS'])}</span></div>`;
+      let html = `<div class="plate"><span>RACK-${pad(i + 1)}</span><span>${pick(['42U', 'PROD', 'DB', 'AP', 'ITD'])}</span></div>`;
       let left = 16;
       while (left > 0) { const s = Math.min(left, pick([1, 1, 1, 2, 2, 3])); html += unit(s); left -= s; }
       el.innerHTML = html;
@@ -558,7 +558,7 @@
 
   /* ---------------- 開頭 ---------------- */
   const BOOT = [
-    ['ok', '已連線 cas-prod-01'],
+    ['ok', '已連線 itd-prod-01'],
     ['ok', '已掛載 /dev/咖啡因'],
     ['warn', '上班精神值 12%'],
     ['info', '偵測到服務 boredom.service 佔用 98% CPU'],
