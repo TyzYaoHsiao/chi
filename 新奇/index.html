@@ -270,6 +270,13 @@
   .share-body .preview img { display: block; max-width: 100%; height: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); border-radius: 14px; }
   .share-body .preview .msg { font-family: var(--mono); font-size: 13px; color: #445; }
   .share-act { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .share-theme { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .share-theme .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .share-theme .seg button { border: 0; background: none; padding: 6px 14px; cursor: pointer; font-family: var(--sans); font-size: 13px; color: var(--dim); }
+  .share-theme .seg button + button { border-left: 1px solid var(--line); }
+  .share-theme .seg button:hover { color: var(--text); }
+  .share-theme .seg button.on { background: var(--accent); color: #0b0f14; font-weight: 700; }
+  .share-theme .seg button[data-t="tpi"].on { background: #7a1a88; color: #fff; }   /* 昕力紫 */
   .share-act small { font-family: var(--mono); font-size: 12px; color: var(--dim); }
   .share-act small.ok { color: var(--accent); }
   .share-act small.err { color: var(--warn); }
@@ -376,6 +383,9 @@
   <div class="term">
     <div class="term-bar"><i></i><i></i><i></i><span>~/小卡.png</span><button class="close" id="shareClose">esc ✕</button></div>
     <div class="share-body">
+      <div class="share-theme">風格
+        <div class="seg" id="shareTheme"><button data-t="term">終端機</button><button data-t="tpi">昕力</button></div>
+      </div>
       <div class="preview" id="sharePreview"></div>
       <div class="share-act">
         <button class="btn" id="shareDownload">下載 PNG</button>
@@ -642,25 +652,78 @@
     if (line) lines.push(line);
     return lines;
   }
-  async function drawCard() {
+  // 兩種風格共用：從畫面上抓目前的人、金句資訊
+  function cardInfo() {
     const css = getComputedStyle(document.documentElement);
     const C = k => css.getPropertyValue(k).trim();
-    const ACC = C('--accent'), SANS = C('--sans'), MONO = C('--mono');
     const nameEl = document.querySelector('#talk .card .name');
-    const job = nameEl.querySelector('em') ? nameEl.querySelector('em').textContent : '';
-    const who = nameEl.firstChild.textContent.trim();
-    const host = document.querySelector('#talk .term-bar span').textContent;
-    const cmd = document.querySelector('#talk .out .cmd').textContent.replace(/^\$/, '').trim();
-    const style = $('style').textContent;
-    const meta = $('meta').textContent;
     const shot = $('shot');
-    const pixel = shot.classList.contains('pixel');
-
-    const W = 720, H = 380, S = 2;               // 邏輯尺寸 720×380，輸出 2 倍（1440×760）才清晰
+    return {
+      C, ACC: C('--accent'), SANS: C('--sans'), MONO: C('--mono'),
+      job: nameEl.querySelector('em') ? nameEl.querySelector('em').textContent : '',
+      who: nameEl.firstChild.textContent.trim(),
+      host: document.querySelector('#talk .term-bar span').textContent,
+      cmd: document.querySelector('#talk .out .cmd').textContent.replace(/^\$/, '').trim(),
+      style: $('style').textContent,
+      meta: $('meta').textContent,
+      shot, pixel: shot.classList.contains('pixel'),
+    };
+  }
+  const W = 720, H = 380, S = 2;                 // 邏輯尺寸 720×380，輸出 2 倍（1440×760）才清晰
+  function newCanvas() {
     const cv = document.createElement('canvas');
     cv.width = W * S; cv.height = H * S;
     const g = cv.getContext('2d');
     g.scale(S, S);
+    return [cv, g];
+  }
+  function toPng(cv) {
+    return new Promise((ok, fail) => {
+      try { cv.toBlob(b => b ? ok(b) : fail(new Error('toBlob')), 'image/png'); } catch (e) { fail(e); }
+    });
+  }
+  // 人物圖：放進框裡、靠下置中
+  function drawShot(g, shot, pixel, px, py, pw, ph, shadow) {
+    if (!(shot.src && shot.complete && shot.naturalWidth)) return;
+    const boxW = pw - 20, boxH = ph - 40;
+    let k = Math.min(boxW / shot.naturalWidth, boxH / shot.naturalHeight);
+    if (pixel) k = Math.min(k, boxH * .6 / shot.naturalHeight);   // 像素圖別放太大
+    const iw = shot.naturalWidth * k, ih = shot.naturalHeight * k;
+    g.imageSmoothingEnabled = !pixel;
+    g.shadowColor = shadow; g.shadowBlur = 20; g.shadowOffsetY = 8;
+    g.drawImage(shot, px + (pw - iw) / 2, py + ph - ih, iw, ih);
+    g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+  }
+  // 金句自動縮字直到塞得進去
+  function fitQuote(g, text, font, maxW, maxH) {
+    let size = 36, lines, lh;
+    for (; size >= 16; size -= 2) {
+      g.font = font(size);
+      lh = size * 1.42;
+      lines = wrap(g, text, maxW);
+      if (lines.length * lh + 36 <= maxH) break;
+    }
+    return { lines, lh };
+  }
+  function drawQuoteLines(g, lines, lh, x0, ty, mark, ink) {
+    lines.forEach((ln, i) => {
+      let x = x0;
+      for (const ch of ln) {                       // 引號用主色，其他用字色
+        g.fillStyle = (ch === '「' || ch === '」') ? mark : ink;
+        g.fillText(ch, x, ty + i * lh);
+        x += g.measureText(ch).width;
+      }
+    });
+  }
+
+  let shareTheme = 'term';
+  try { if (localStorage.getItem('cardTheme') === 'tpi') shareTheme = 'tpi'; } catch (_) {}
+  function drawCard() { return shareTheme === 'tpi' ? drawTpiCard() : drawTermCard(); }
+
+  /* ---- 風格一：終端機 ---- */
+  async function drawTermCard() {
+    const { C, ACC, SANS, MONO, job, who, host, cmd, style, meta, shot, pixel } = cardInfo();
+    const [cv, g] = newCanvas();
 
     // 外框
     roundRect(g, 0.5, 0.5, W - 1, H - 1, 16);
@@ -689,16 +752,7 @@
     const rg = g.createRadialGradient(px + pw / 2, py + ph * .4, 0, px + pw / 2, py + ph * .4, pw * .7);
     rg.addColorStop(0, 'rgba(198, 255, 61, .18)'); rg.addColorStop(1, 'rgba(198, 255, 61, 0)');
     g.fillStyle = rg; g.fillRect(px, py, pw, ph);
-    if (shot.src && shot.complete && shot.naturalWidth) {
-      const boxW = pw - 20, boxH = ph - 40;
-      let k = Math.min(boxW / shot.naturalWidth, boxH / shot.naturalHeight);
-      if (pixel) k = Math.min(k, boxH * .6 / shot.naturalHeight);   // 像素圖別放太大
-      const iw = shot.naturalWidth * k, ih = shot.naturalHeight * k;
-      g.imageSmoothingEnabled = !pixel;
-      g.shadowColor = 'rgba(0, 0, 0, .6)'; g.shadowBlur = 20; g.shadowOffsetY = 8;
-      g.drawImage(shot, px + (pw - iw) / 2, py + ph - ih, iw, ih);
-      g.shadowColor = 'transparent';
-    }
+    drawShot(g, shot, pixel, px, py, pw, ph, 'rgba(0, 0, 0, .6)');
     g.fillStyle = 'rgba(255, 255, 255, .025)';                 // 掃描線
     for (let y = py + 3; y < py + ph; y += 4) g.fillRect(px, y, pw, 1);
     g.restore();
@@ -715,13 +769,7 @@
 
     const text = '「' + curText + '」';
     const top = 96, bottom = H - 84;
-    let size = 36, lines, lh;
-    for (; size >= 16; size -= 2) {
-      g.font = `900 ${size}px ${SANS}`;
-      lh = size * 1.42;
-      lines = wrap(g, text, qw - 40);
-      if (lines.length * lh + 36 <= bottom - top) break;
-    }
+    const { lines, lh } = fitQuote(g, text, s => `900 ${s}px ${SANS}`, qw - 40, bottom - top);
     const bh = Math.max(lines.length * lh + 36, 96);
     const by = top + (bottom - top - bh) / 2;
     const qg = g.createLinearGradient(qx, 0, qx + qw, 0);
@@ -730,14 +778,7 @@
     g.fillStyle = ACC; g.fillRect(qx, by, 3, bh);
     g.textBaseline = 'middle';
     const ty = by + (bh - lines.length * lh) / 2 + lh / 2;
-    lines.forEach((ln, i) => {
-      let x = qx + 22;
-      for (const ch of ln) {                       // 引號用螢光綠，其他白色
-        g.fillStyle = (ch === '「' || ch === '」') ? ACC : '#fff';
-        g.fillText(ch, x, ty + i * lh);
-        x += g.measureText(ch).width;
-      }
-    });
+    drawQuoteLines(g, lines, lh, qx + 22, ty, ACC, '#fff');
 
     // 署名
     const sy = H - 46;
@@ -756,16 +797,117 @@
     g.textAlign = 'right';
     g.fillText(meta, W - 26, sy + 28);
 
-    return new Promise((ok, fail) => {
-      try { cv.toBlob(b => b ? ok(b) : fail(new Error('toBlob')), 'image/png'); } catch (e) { fail(e); }
-    });
+    return toPng(cv);
+  }
+
+  /* ---- 風格二：昕力（白底、紫灰兩色，跟公司 logo 同色系） ---- */
+  const TPI = { purple: '#7a1a88', gray: '#93a2a9', ink: '#1f1716', soft: '#6f6a72' };
+  let tpiLogo = null;
+  function loadLogo() {                            // logo 載不到就退回文字，不要讓整張卡失敗
+    return tpiLogo || (tpiLogo = new Promise(ok => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => { tpiLogo = null; ok(null); };
+      i.src = '../tpi-logo.png';
+    }));
+  }
+  async function drawTpiCard() {
+    const { SANS, MONO, job, who, style, meta, shot, pixel } = cardInfo();
+    const logo = await loadLogo();
+    const [cv, g] = newCanvas();
+    const MARK_W = 326;                            // tpi-logo.png 左邊 326px 是 T+i 圖形，右邊是字
+
+    // 底
+    roundRect(g, 0.5, 0.5, W - 1, H - 1, 16);
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#f5f2f7');
+    g.fillStyle = bg; g.fill();
+    g.save(); g.clip();
+    if (logo) {                                    // 右下角大大的淡浮水印
+      const mh = 250, mw = mh * MARK_W / logo.naturalHeight;
+      g.globalAlpha = .06;
+      g.drawImage(logo, 0, 0, MARK_W, logo.naturalHeight, W - mw * .78, H - mh * .74, mw, mh);
+      g.globalAlpha = 1;
+    }
+    // 最下面紫＋灰色條，跟 logo 兩個顏色一樣
+    const split = W * .72;
+    g.fillStyle = TPI.purple; g.fillRect(0, H - 7, split, 7);
+    g.fillStyle = TPI.gray; g.fillRect(split + 4, H - 7, W - split - 4, 7);
+    g.restore();
+    roundRect(g, 0.5, 0.5, W - 1, H - 1, 16);
+    g.strokeStyle = '#e4dee8'; g.lineWidth = 1; g.stroke();
+
+    // 標題：logo ＋ 編號
+    if (logo) {
+      const lh = 30, lw = lh * logo.naturalWidth / logo.naturalHeight;
+      g.drawImage(logo, 28, 20, lw, lh);
+    } else {
+      g.font = `900 22px ${SANS}`; g.fillStyle = TPI.purple; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.fillText('TPI SOFTWARE 昕力資訊', 28, 36);
+    }
+    g.font = `bold 12px ${MONO}`; g.fillStyle = TPI.gray; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText('今日金句  ' + meta, W - 30, 36);
+    g.fillStyle = '#ebe5ee'; g.fillRect(28, 66, W - 56, 1);
+
+    // 左邊：人物
+    const px = 28, py = 84, pw = 200, ph = H - py - 34;
+    g.save();
+    roundRect(g, px, py, pw, ph, 14); g.clip();
+    const pg = g.createLinearGradient(0, py, 0, py + ph);
+    pg.addColorStop(0, '#f6f1f8'); pg.addColorStop(1, '#e8deee');
+    g.fillStyle = pg; g.fillRect(px, py, pw, ph);
+    const rg = g.createRadialGradient(px + pw / 2, py + ph * .45, 0, px + pw / 2, py + ph * .45, pw * .75);
+    rg.addColorStop(0, 'rgba(122, 26, 136, .16)'); rg.addColorStop(1, 'rgba(122, 26, 136, 0)');
+    g.fillStyle = rg; g.fillRect(px, py, pw, ph);
+    drawShot(g, shot, pixel, px, py, pw, ph, 'rgba(60, 20, 70, .28)');
+    g.restore();
+    // 人物框左上：紫色名牌
+    g.font = `900 13px ${SANS}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const tag = who + (job ? ' · ' + job : '');
+    const tw = g.measureText(tag).width + 20;
+    roundRect(g, px + 10, py + 10, tw, 24, 12); g.fillStyle = TPI.purple; g.fill();
+    g.fillStyle = '#fff'; g.fillText(tag, px + 20, py + 22.5);
+
+    // 右邊：金句
+    const qx = px + pw + 30, qw = W - qx - 32;
+    const text = '「' + curText + '」';
+    const top = 86, bottom = H - 92;
+    const { lines, lh } = fitQuote(g, text, s => `900 ${s}px ${SANS}`, qw - 30, bottom - top);
+    const bh = Math.max(lines.length * lh + 36, 96);
+    const by = top + (bottom - top - bh) / 2;
+    g.fillStyle = TPI.purple; g.fillRect(qx, by, 4, bh * .7);         // 左邊直條：上紫下灰
+    g.fillStyle = TPI.gray; g.fillRect(qx, by + bh * .7 + 3, 4, bh * .3 - 3);
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    const ty = by + (bh - lines.length * lh) / 2 + lh / 2;
+    drawQuoteLines(g, lines, lh, qx + 20, ty, TPI.purple, TPI.ink);
+
+    // 署名
+    const sy = H - 58;
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.font = `900 22px ${SANS}`; g.fillStyle = TPI.ink;
+    g.fillText('— ' + who, qx, sy + 8);
+    const nx = qx + g.measureText('— ' + who).width + 10;
+    if (job) {
+      g.font = `bold 11px ${MONO}`;
+      const jw = g.measureText(job).width + 12;
+      roundRect(g, nx, sy - 10, jw, 18, 4); g.fillStyle = TPI.purple; g.fill();
+      g.fillStyle = '#fff'; g.fillText(job, nx + 6, sy + 3);
+    }
+    g.font = `11px ${MONO}`; g.fillStyle = TPI.soft;
+    g.fillText(style && style !== '—' ? 'STYLE  ' + style : '', qx, sy + 28);
+
+    return toPng(cv);
   }
   async function openShare() {
     if (!curText) return;
     if (!$('quoteEnd').textContent) finish();     // 還在打字就先整句顯示
     $('shareMsg').className = ''; $('shareMsg').textContent = '複製後直接在信件裡 Ctrl+V 貼上';
-    $('sharePreview').innerHTML = '<span class="msg">產生中…</span>';
     $('share').classList.add('on');
+    await renderShare();
+  }
+  async function renderShare() {
+    document.querySelectorAll('#shareTheme button').forEach(b => b.classList.toggle('on', b.dataset.t === shareTheme));
+    $('sharePreview').innerHTML = '<span class="msg">產生中…</span>';
     try {
       shareBlob = await drawCard();
     } catch (e) {
@@ -784,6 +926,13 @@
   }
   function closeShare() { $('share').classList.remove('on'); }
   $('cardBtn').addEventListener('click', e => { e.currentTarget.blur(); openShare(); });
+  $('shareTheme').addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t || t.dataset.t === shareTheme) return;
+    shareTheme = t.dataset.t;
+    try { localStorage.setItem('cardTheme', shareTheme); } catch (_) {}
+    renderShare();
+  });
   $('shareClose').addEventListener('click', closeShare);
   $('share').addEventListener('click', e => { if (e.target === $('share')) closeShare(); });
   $('shareDownload').addEventListener('click', () => {
