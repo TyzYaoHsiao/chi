@@ -863,7 +863,7 @@
     g.restore();
     // 人物框左上：紫色名牌
     g.font = `900 13px ${SANS}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-    const tag = who + (job ? ' · ' + job : '');
+    const tag = who;
     const tw = g.measureText(tag).width + 20;
     roundRect(g, px + 10, py + 10, tw, 24, 12); g.fillStyle = TPI.purple; g.fill();
     g.fillStyle = '#fff'; g.fillText(tag, px + 20, py + 22.5);
