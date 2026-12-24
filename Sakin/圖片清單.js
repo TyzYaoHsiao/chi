@@ -35,6 +35,15 @@ window.SAKIN_IMAGES = {
     { src: '圖片/南方四賤客.png', name: '南方四賤客' },
     { src: '圖片/快打旋風.png', name: '快打旋風' },
     { src: '圖片/黏土風.png', name: '黏土風' },
+    { src: '圖片/真人臉3D落地.png', name: '真人臉 3D 落地' },
+    { src: '圖片/真人臉水彩躍起.png', name: '真人臉水彩躍起' },
+    { src: '圖片/真人臉復古舞步.png', name: '真人臉復古舞步' },
+    { src: '圖片/真人臉JoJo風.png', name: '真人臉 JoJo 風' },
+    { src: '圖片/真人臉3D星躍.png', name: '真人臉 3D 星躍' },
+    { src: '圖片/真人臉水墨旋踢.png', name: '真人臉水墨旋踢' },
+    { src: '圖片/真人臉普普後仰.png', name: '真人臉普普後仰' },
+    { src: '圖片/真人臉新藝術旋舞.png', name: '真人臉新藝術旋舞' },
+    { src: '圖片/真人臉全息衝刺.png', name: '真人臉全息衝刺' },
   ],
   avatar: '',   // 瀏覽器分頁的小圖示，例如 '圖片/avatar.png'，可留空
 };
