@@ -29,6 +29,12 @@ window.SAKIN_IMAGES = {
     { src: '圖片/火影忍者.png', name: '火影忍者' },
     { src: '圖片/航海王.png', name: '航海王' },
     { src: '圖片/鬼滅之刃.png', name: '鬼滅之刃' },
+    { src: '圖片/3D.png', name: '3D' },
+    { src: '圖片/minecraft.png', name: 'Minecraft' },
+    { src: '圖片/動物森友會.png', name: '動物森友會' },
+    { src: '圖片/南方四賤客.png', name: '南方四賤客' },
+    { src: '圖片/快打旋風.png', name: '快打旋風' },
+    { src: '圖片/黏土風.png', name: '黏土風' },
   ],
   avatar: '',   // 瀏覽器分頁的小圖示，例如 '圖片/avatar.png'，可留空
 };
